@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SALUDCERCA — Tu salud más cerca de ti</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Leaflet para mapa interactivo -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --font-scale: 1;
+    }
+
+    html {
+      font-size: calc(16px * var(--font-scale));
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #f0f9ff 0%, #f8fafc 45%, #f0fdf4 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Modo Adulto Mayor: letra más grande y mayor contraste */
+    body.senior-mode {
+      --font-scale: 1.16;
+      background: #ffffff;
+    }
+
+    body.senior-mode .card-surface {
+      border-width: 2px;
+      border-color: #0284c7;
+    }
+
+    /* Animaciones suaves y movimiento continuo para imágenes/ilustraciones */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-8px) scale(1.02); }
+    }
+
+    @keyframes pulseBeat {
+      0%, 100% { transform: scale(1); }
+      14% { transform: scale(1.08); }
+      28% { transform: scale(1); }
+      42% { transform: scale(1.05); }
+      70% { transform: scale(1); }
+    }
+
+    @keyframes panArt {
+      0% { transform: scale(1.04) translateX(-1.5%) translateY(0%); }
+      50% { transform: scale(1.1) translateX(1.5%) translateY(-1.5%); }
+      100% { transform: scale(1.04) translateX(-1.5%) translateY(0%); }
+    }
+
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .animate-float {
+      animation: floatSlow 4.5s ease-in-out infinite;
+    }
+
+    .animate-heartbeat {
+      animation: pulseBeat 2.4s ease-in-out infinite;
+    }
+
+    .moving-artwork {
+      animation: panArt 9s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    .campaign-marquee {
+      display: flex;
+      width: max-content;
+      animation: marqueeScroll 38s linear infinite;
+    }
+
+    .campaign-marquee.paused,
+    .campaign-marquee:hover {
+      animation-play-state: paused;
+    }
+
+    /* Pantalla de bienvenida con transición suave */
+    #welcome-screen {
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #welcome-screen.hidden-splash {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Ajuste del mapa Leaflet */
+    #health-map {
+      z-index: 10;
+      background: linear-gradient(180deg, #dbeafe 0%, #bae6fd 55%, #e0f2fe 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- =========================================================
+       1. PANTALLA DE BIENVENIDA (SALUDCERCA - TU SALUD MÁS CERCA DE TI)
+       ========================================================= -->
+  <div id="welcome-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-sky-900 via-sky-800 to-emerald-800 p-4 text-white">
+    <div class="w-full max-w-xl rounded-3xl bg-white/95 p-6 sm:p-8 text-slate-900 shadow-2xl border border-emerald-100 space-y-6 text-center">
+      <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-500 to-sky-600 shadow-lg animate-heartbeat">
+        <svg viewBox="0 0 120 120" class="h-14 w-14" aria-hidden="true">
+          <path d="M60 100 C25 76, 12 54, 12 36 C12 20, 24 10, 38 10 C48 10, 55 16, 60 24 C65 16, 72 10, 82 10 C96 10, 108 20, 108 36 C108 54, 95 76, 60 100 Z" fill="#ffffff" />
+          <rect x="53" y="34" width="14" height="36" rx="3" fill="#0284c7" />
+          <rect x="42" y="45" width="36" height="14" rx="3" fill="#10b981" />
+        </svg>
+      </div>
+      <div class="space-y-1.5">
+        <p class="text-xs font-bold uppercase tracking-widest text-emerald-700">Bienvenido al aplicativo</p>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-sky-950">
+          SALUD<span class="text-emerald-600">CERCA</span>
+        </h1>
+        <p class="text-base sm:text-lg font-bold text-emerald-700">"Tu salud más cerca de ti"</p>
+        <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+          Ubica centros de salud en Trujillo, registra tu DNI, programa recordatorios de citas y resuelve dudas con nuestro asistente virtual.
+        </p>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center pt-1">
+        <button id="btn-enter-geo" type="button" class="rounded-2xl bg-emerald-600 px-5 py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-emerald-700 transition">
+          Compartir ubicación y entrar
+        </button>
+        <button id="btn-enter-app" type="button" class="rounded-2xl border border-sky-200 bg-sky-50 px-5 py-3.5 text-sm font-bold text-sky-900 hover:bg-sky-100 transition">
+          Continuar a SALUDCERCA
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       ENCABEZADO ESTILO PORTAL CLÍNICO (INSPIRADO EN SANNA)
+       ========================================================= -->
+  <div class="bg-sky-900 text-sky-50 text-xs">
+    <div class="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="font-semibold text-emerald-300">Red de Orientación en Salud • Trujillo, Perú</span>
+        <span class="hidden sm:inline text-sky-300">|</span>
+        <span class="hidden sm:inline">Acceso gratuito y sin fines de lucro</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-senior-mode" type="button" aria-pressed="false" class="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white hover:bg-white/25 transition">
+          Modo Adulto Mayor: OFF
+        </button>
+        <button id="btn-show-splash" type="button" class="rounded-full bg-emerald-500/25 px-3 py-1 text-[11px] font-semibold text-emerald-100 hover:bg-emerald-500/40 transition">
+          Bienvenida
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur">
+    <div class="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <!-- Marca SALUDCERCA -->
+      <a href="#inicio" class="flex items-center gap-3">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-sky-600 shadow-sm">
+          <svg viewBox="0 0 120 120" class="h-8 w-8" aria-hidden="true">
+            <path d="M60 100 C25 76, 12 54, 12 36 C12 20, 24 10, 38 10 C48 10, 55 16, 60 24 C65 16, 72 10, 82 10 C96 10, 108 20, 108 36 C108 54, 95 76, 60 100 Z" fill="#ffffff" />
+            <rect x="53" y="34" width="14" height="36" rx="3" fill="#0284c7" />
+            <rect x="42" y="45" width="36" height="14" rx="3" fill="#10b981" />
+          </svg>
+        </div>
+        <div>
+          <span class="block text-xl font-extrabold tracking-tight leading-none text-sky-950">
+            SALUD<span class="text-emerald-600">CERCA</span>
+          </span>
+          <span class="mt-0.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Tu salud más cerca de ti</span>
+        </div>
+      </a>
+
+      <!-- Navegación principal estilo portal clínico -->
+      <nav class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btn-open-dni" type="button" class="rounded-full border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-sky-900 hover:bg-sky-100 transition">
+          <span id="dni-badge-text">Registro DNI</span>
+        </button>
+        <a href="#menu-principal" class="rounded-full px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          Menú
+        </a>
+        <a href="#buscador" class="rounded-full px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          Sedes y Mapa
+        </a>
+        <a href="#recordatorios-citas" class="rounded-full px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          Citas
+        </a>
+        <a href="#asistente-ia" class="rounded-full bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition">
+          Asistente IA
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inicio" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 space-y-10">
+
+    <!-- =========================================================
+         MENÚ PRINCIPAL DE NAVEGACIÓN RÁPIDA SALUDCERCA
+         ========================================================= -->
+    <section id="menu-principal" class="rounded-3xl border border-sky-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-sky-950">Menú principal de SALUDCERCA</h2>
+          <p id="active-dni-summary" class="text-xs sm:text-sm text-slate-600">
+            Sin DNI registrado aún — <button id="btn-inline-dni" type="button" class="font-bold text-sky-700 underline">Registrar DNI (8 dígitos)</button>
+          </p>
+        </div>
+        <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">Acceso rápido</span>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <a href="#buscador" class="rounded-2xl border border-sky-100 bg-sky-50/60 p-3.5 text-center hover:bg-sky-100 transition">
+          <span class="block text-sm font-extrabold text-sky-950">Centros de salud</span>
+          <span class="block text-[11px] text-slate-600">Mapa y filtros</span>
+        </a>
+        <button id="menu-btn-dni" type="button" class="rounded-2xl border border-sky-100 bg-white p-3.5 text-center hover:bg-sky-50 transition">
+          <span class="block text-sm font-extrabold text-sky-950">Registro DNI</span>
+          <span class="block text-[11px] text-slate-600">Identificación</span>
+        </button>
+        <a href="#recordatorios-citas" class="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3.5 text-center hover:bg-emerald-100 transition">
+          <span class="block text-sm font-extrabold text-emerald-950">Recordatorio citas</span>
+          <span class="block text-[11px] text-slate-600">Agendar y avisos</span>
+        </a>
+        <a href="#asistente-ia" class="rounded-2xl border border-emerald-100 bg-white p-3.5 text-center hover:bg-emerald-50 transition">
+          <span class="block text-sm font-extrabold text-emerald-950">Asistente IA</span>
+          <span class="block text-[11px] text-slate-600">Chat guiado</span>
+        </a>
+        <a href="#campanas" class="rounded-2xl border border-sky-100 bg-sky-50/60 p-3.5 text-center hover:bg-sky-100 transition">
+          <span class="block text-sm font-extrabold text-sky-950">Campañas gratis</span>
+          <span class="block text-[11px] text-slate-600">Sin fines de lucro</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         HERO DE BIENVENIDA ESTILO PORTAL CLÍNICO CON DOCTORA
+         ========================================================= -->
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-sky-50 to-emerald-50 border border-emerald-100 p-6 sm:p-10 shadow-md">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-700 shadow-sm">
+            <span class="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+            Portal Digital SALUDCERCA • Trujillo y distritos cercanos
+          </div>
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-sky-950 leading-tight">
+            Cuidamos tu bienestar: <span class="text-emerald-600">Tu salud más cerca de ti</span>
+          </h1>
+          <p class="text-sm sm:text-base text-slate-600 max-w-2xl">
+            Encuentra hospitales, clínicas, centros médicos y postas de salud con direcciones reales, ubicación en el mapa del Perú y acceso directo a rutas en Google Maps desde cualquier dispositivo.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <button id="btn-locate" type="button" class="rounded-full bg-emerald-600 px-6 py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-emerald-700 active:scale-[0.98] transition">
+              Compartir mi ubicación
+            </button>
+            <a href="#campanas" class="rounded-full border-2 border-sky-200 bg-white px-6 py-3.5 text-sm font-bold text-sky-900 hover:bg-sky-50 transition">
+              Ver anuncios y campañas de salud
+            </a>
+          </div>
+          <p id="location-status" class="text-xs sm:text-sm font-medium text-sky-800">
+            Referencia actual: Centro de Trujillo, La Libertad (puedes activar tu GPS en cualquier momento).
+          </p>
+        </div>
+
+        <!-- Ilustración SVG animada de doctora -->
+        <div class="lg:col-span-5 flex justify-center">
+          <div class="w-full max-w-md rounded-3xl border border-emerald-100 bg-white p-3 shadow-xl animate-float">
+            <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-sky-50 to-emerald-50">
+              <img
+                src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=900&q=80"
+                alt="Doctora de SALUDCERCA brindando orientación médica"
+                class="h-64 sm:h-72 w-full object-cover object-top"
+                onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+              />
+              <svg viewBox="0 0 360 220" class="hidden w-full h-64 sm:h-72 rounded-2xl bg-gradient-to-br from-sky-50 to-emerald-50 shadow-inner" role="img" aria-label="Ilustración animada de doctora y ubicación médica">
+                <defs>
+                  <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#e0f2fe" />
+                    <stop offset="100%" stop-color="#dcfce7" />
+                  </linearGradient>
+                </defs>
+                <rect width="360" height="220" fill="url(#heroBg)" />
+                <path d="M0 155 Q110 120 200 150 T360 115" fill="none" stroke="#93c5fd" stroke-width="4" stroke-dasharray="8 6" />
+                <path d="M40 220 L145 95 L265 165 L340 45" fill="none" stroke="#6ee7b7" stroke-width="4" />
+                <g transform="translate(108, 22)">
+                  <path d="M36 52 C34 22, 110 22, 108 52 L114 96 C114 106, 100 108, 92 102 L52 102 C44 108, 30 106, 30 96 Z" fill="#334155" />
+                  <rect x="63" y="84" width="18" height="20" rx="6" fill="#f1c29b" />
+                  <ellipse cx="72" cy="60" rx="26" ry="29" fill="#f5cba7" />
+                  <path d="M45 56 C48 34, 96 34, 99 56 C92 44, 78 42, 72 48 C64 42, 52 44, 45 56 Z" fill="#1e293b" />
+                  <circle cx="62" cy="60" r="3" fill="#0f172a" />
+                  <circle cx="82" cy="60" r="3" fill="#0f172a" />
+                  <path d="M62 72 Q72 80 82 72" fill="none" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round" />
+                  <path d="M22 164 C24 116, 44 100, 72 100 C100 100, 120 116, 122 164 Z" fill="#ffffff" stroke="#0284c7" stroke-width="3" />
+                  <polygon points="56,101 88,101 72,140" fill="#10b981" />
+                  <path d="M54 104 C50 132, 62 146, 72 146 C82 146, 94 132, 90 104" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" />
+                  <circle cx="72" cy="158" r="6" fill="#38bdf8" stroke="#0f172a" stroke-width="2.5" />
+                </g>
+                <polyline points="18,194 75,194 92,172 108,208 124,180 138,194 342,194" fill="none" stroke="#059669" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between rounded-2xl bg-white/95 px-3.5 py-2 shadow-md backdrop-blur">
+                <div>
+                  <p class="text-xs font-extrabold text-sky-950">Atención y orientación</p>
+                  <p class="text-[11px] font-medium text-emerald-700">Trujillo • Perú</p>
+                </div>
+                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">SALUDCERCA</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         BARRA DE ACCESOS RÁPIDOS ESTILO PORTAL CLÍNICO
+         ========================================================= -->
+    <section id="accesos-rapidos" class="-mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <a href="#buscador" class="group rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm hover:border-emerald-400 hover:shadow-md transition flex items-center gap-3.5">
+        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 font-extrabold text-lg group-hover:bg-emerald-600 group-hover:text-white transition">
+          +
+        </span>
+        <div>
+          <span class="block text-sm font-extrabold text-slate-900">Sedes y clínicas</span>
+          <span class="block text-xs text-slate-500">Directorio en Trujillo</span>
+        </div>
+      </a>
+      <a href="#health-map" class="group rounded-2xl border border-sky-100 bg-white p-4 shadow-sm hover:border-sky-400 hover:shadow-md transition flex items-center gap-3.5">
+        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 font-extrabold text-sm group-hover:bg-sky-600 group-hover:text-white transition">
+          GPS
+        </span>
+        <div>
+          <span class="block text-sm font-extrabold text-slate-900">Mapa del Perú</span>
+          <span class="block text-xs text-slate-500">Rutas a Google Maps</span>
+        </div>
+      </a>
+      <a href="#campanas" class="group rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm hover:border-emerald-400 hover:shadow-md transition flex items-center gap-3.5">
+        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 font-extrabold text-sm group-hover:bg-emerald-600 group-hover:text-white transition">
+          0 S/
+        </span>
+        <div>
+          <span class="block text-sm font-extrabold text-slate-900">Campañas gratis</span>
+          <span class="block text-xs text-slate-500">Sin fines de lucro</span>
+        </div>
+      </a>
+      <a href="#buscador" class="group rounded-2xl border border-sky-100 bg-white p-4 shadow-sm hover:border-sky-400 hover:shadow-md transition flex items-center gap-3.5">
+        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 font-extrabold text-sm group-hover:bg-sky-600 group-hover:text-white transition">
+          A+
+        </span>
+        <div>
+          <span class="block text-sm font-extrabold text-slate-900">Atención inclusiva</span>
+          <span class="block text-xs text-slate-500">Modo Adulto Mayor</span>
+        </div>
+      </a>
+    </section>
+
+    <!-- =========================================================
+         2, 3, 4, 5, 6, 7. BUSCADOR, FILTROS, MAPA Y TARJETAS
+         ========================================================= -->
+    <section id="buscador" class="space-y-6">
+      <div class="card-surface rounded-3xl border border-sky-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Buscar establecimientos de salud</h2>
+            <p id="search-feedback" class="text-sm text-slate-600">
+              Mostrando establecimientos con datos verificados en Trujillo y distritos cercanos.
+            </p>
+          </div>
+          <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 w-fit">
+            Datos de referencia: Google Maps (Trujillo)
+          </span>
+        </div>
+
+        <!-- Barra de búsqueda -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Escribe nombre de hospital, clínica, ciudad o distrito (ej. Trujillo, La Esperanza, Mansiche)..."
+              class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-sm sm:text-base text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-200 transition"
+            />
+          </div>
+          <button id="btn-clear-search" type="button" class="rounded-2xl border border-slate-200 bg-slate-100 px-5 py-3.5 text-sm font-bold text-slate-700 hover:bg-slate-200 transition">
+            Limpiar
+          </button>
+        </div>
+
+        <!-- Filtros por tipo de establecimiento -->
+        <div id="filter-group" class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por tipo de establecimiento">
+          <button type="button" data-filter="Todos" class="filter-btn rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition">
+            Todos
+          </button>
+          <button type="button" data-filter="Hospital" class="filter-btn rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 transition">
+            Hospitales
+          </button>
+          <button type="button" data-filter="Clínica" class="filter-btn rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 transition">
+            Clínicas
+          </button>
+          <button type="button" data-filter="Centro Médico" class="filter-btn rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 transition">
+            Centros Médicos
+          </button>
+          <button type="button" data-filter="Posta de Salud" class="filter-btn rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 transition">
+            Postas de Salud
+          </button>
+        </div>
+      </div>
+
+      <!-- Mapa interactivo + Lista de tarjetas -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Mapa -->
+        <div class="lg:col-span-5 lg:sticky lg:top-24 card-surface rounded-3xl border border-sky-100 bg-white p-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Mapa interactivo del Perú</h3>
+              <span class="text-xs text-slate-500">Ubicación destacada: Trujillo, La Libertad</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-view-peru" type="button" class="rounded-xl bg-sky-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-sky-700 transition">
+                Ver Perú
+              </button>
+              <button id="btn-view-trujillo" type="button" class="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition">
+                Zoom Trujillo
+              </button>
+            </div>
+          </div>
+          <div id="health-map" class="h-80 sm:h-96 lg:h-[520px] w-full rounded-2xl overflow-hidden"></div>
+        </div>
+
+        <!-- Tarjetas de establecimientos -->
+        <div id="facilities-list" class="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         RECORDATORIO INTELIGENTE PARA AGENDAR Y NOTIFICAR CITAS
+         ========================================================= -->
+    <section id="recordatorios-citas" class="rounded-3xl border border-sky-100 bg-white p-5 sm:p-8 shadow-sm space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-800">
+            Recordatorio inteligente de citas
+          </span>
+          <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Agendar y notificar citas médicas</h2>
+          <p class="text-sm text-slate-600">
+            Registra tus citas para mantener un control organizado y recibir notificaciones dentro del aplicativo.
+          </p>
+        </div>
+        <button id="btn-check-reminders" type="button" class="rounded-2xl bg-sky-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-sky-700 transition w-fit">
+          Probar notificación ahora
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <form id="reminder-form" class="lg:col-span-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5 space-y-3">
+          <h3 class="text-base font-extrabold text-slate-900">Nueva cita o control</h3>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1" for="rem-title">Motivo o especialidad</label>
+            <input id="rem-title" type="text" required placeholder="Ej. Control médico o vacunación" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1" for="rem-facility">Establecimiento</label>
+            <select id="rem-facility" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm">
+              <option value="Hospital Belén de Trujillo">Hospital Belén de Trujillo</option>
+              <option value="Hospital Regional Docente de Trujillo">Hospital Regional Docente de Trujillo</option>
+              <option value="SANNA Clínica Sánchez Ferrer">SANNA Clínica Sánchez Ferrer</option>
+              <option value="Clínica Peruano Americana">Clínica Peruano Americana</option>
+              <option value="Centro de Salud La Unión">Centro de Salud La Unión</option>
+              <option value="Puesto de Salud Jerusalén">Puesto de Salud Jerusalén</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" for="rem-date">Fecha</label>
+              <input id="rem-date" type="date" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1" for="rem-time">Hora</label>
+              <input id="rem-time" type="time" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1" for="rem-advance">Notificar con anticipación</label>
+            <select id="rem-advance" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm">
+              <option value="15 minutos antes">15 minutos antes</option>
+              <option value="1 hora antes">1 hora antes</option>
+              <option value="1 día antes">1 día antes</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition">
+            Guardar recordatorio
+          </button>
+        </form>
+
+        <div id="reminders-list" class="lg:col-span-7 space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         ASISTENTE VIRTUAL CON IA Y CHAT GUIADO PARA DUDAS
+         ========================================================= -->
+    <section id="asistente-ia" class="rounded-3xl border border-emerald-200 bg-gradient-to-br from-sky-50/70 via-white to-emerald-50/70 p-5 sm:p-8 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+            Orientación general • No reemplaza consulta médica
+          </span>
+          <h2 class="mt-1 text-2xl font-extrabold text-slate-900">Asistente virtual con IA y chat guiado</h2>
+          <p class="text-sm text-slate-600">
+            Resuelve dudas generales sobre cómo ubicar establecimientos, usar el registro DNI, programar citas o ver campañas gratuitas.
+          </p>
+        </div>
+      </div>
+
+      <!-- Botones de chat guiado -->
+      <div id="guided-prompts" class="flex flex-wrap gap-2">
+        <button type="button" data-prompt="¿Cómo encuentro un hospital o clínica cerca de mí en Trujillo?" class="guided-btn rounded-full border border-sky-200 bg-white px-3.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition">
+          ¿Cómo ubicar sedes en Trujillo?
+        </button>
+        <button type="button" data-prompt="¿Cómo funciona el registro con DNI y el recordatorio de citas?" class="guided-btn rounded-full border border-sky-200 bg-white px-3.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition">
+          Registro DNI y recordatorios
+        </button>
+        <button type="button" data-prompt="¿Qué información se publica en Anuncios y Campañas de Salud?" class="guided-btn rounded-full border border-emerald-200 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-50 transition">
+          Campañas comunitarias gratis
+        </button>
+        <button type="button" data-prompt="¿Cómo activo el Modo Adulto Mayor?" class="guided-btn rounded-full border border-emerald-200 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-50 transition">
+          Modo Adulto Mayor
+        </button>
+      </div>
+
+      <!-- Historial del chat -->
+      <div id="ai-chat-messages" class="h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 space-y-3"></div>
+
+      <!-- Formulario del chat -->
+      <form id="ai-chat-form" class="flex flex-col sm:flex-row gap-2.5">
+        <input
+          id="ai-chat-input"
+          type="text"
+          required
+          placeholder="Escribe tu duda general aquí..."
+          class="flex-1 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none"
+        />
+        <button type="submit" class="rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-700 transition">
+          Enviar consulta
+        </button>
+      </form>
+    </section>
+
+    <!-- =========================================================
+         9. SECCIÓN DE ANUNCIOS GRATUITOS SIN FINES DE LUCRO
+         CON IMÁGENES MOVIBLES QUE LLAMAN LA ATENCIÓN
+         ========================================================= -->
+    <section id="campanas" class="space-y-6 pt-2">
+      <div class="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-sky-50 p-5 sm:p-8 shadow-sm space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="space-y-2 max-w-3xl">
+            <span class="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3.5 py-1 text-xs font-bold text-emerald-800">
+              100% Gratuito • Sin fines de lucro • Sin publicidad comercial
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">
+              ANUNCIOS Y CAMPAÑAS DE SALUD
+            </h2>
+            <p class="text-sm sm:text-base text-slate-600">
+              Espacio comunitario dedicado exclusivamente a campañas médicas, vacunación, donación de sangre, charlas de prevención, avisos hospitalarios y bienestar vecinal. Las publicaciones iniciales son ejemplos de demostración.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-toggle-motion" type="button" class="rounded-2xl border border-emerald-300 bg-white px-4 py-2.5 text-sm font-bold text-emerald-800 hover:bg-emerald-50 transition">
+              Pausar movimiento
+            </button>
+            <button id="btn-open-campaign-modal" type="button" class="rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition">
+              + Publicar aviso comunitario
+            </button>
+          </div>
+        </div>
+
+        <!-- Carrusel continuo con imágenes/ilustraciones movibles -->
+        <div class="overflow-hidden rounded-2xl py-2">
+          <div id="campaign-marquee-track" class="campaign-marquee gap-5"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       MODAL DE REGISTRO CON DNI (8 DÍGITOS)
+       ========================================================= -->
+  <div id="dni-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-xl font-extrabold text-sky-950">Registro con DNI</h3>
+          <p class="text-xs text-slate-500">Validación sencilla para identificar tu perfil local en SALUDCERCA.</p>
+        </div>
+        <button id="btn-close-dni-modal" type="button" class="rounded-xl bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-600 hover:bg-slate-200">
+          Cerrar
+        </button>
+      </div>
+      <form id="dni-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="dni-number">Número de DNI (8 dígitos)</label>
+          <input id="dni-number" type="text" inputmode="numeric" pattern="\d{8}" maxlength="8" required placeholder="Ej. 45678912" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="dni-name">Nombre o apodo de referencia</label>
+          <input id="dni-name" type="text" required placeholder="Ej. María / Adulto Mayor" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button id="btn-clear-dni" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100">
+            Borrar DNI
+          </button>
+          <button type="submit" class="rounded-xl bg-sky-600 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-sky-700">
+            Guardar registro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL PARA PUBLICAR ANUNCIO GRATUITO DE INTERÉS PÚBLICO
+       ========================================================= -->
+  <div id="campaign-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-xl font-extrabold text-slate-900">Publicar campaña o aviso gratuito</h3>
+          <p class="text-xs text-slate-500">Solo información de interés público sin fines de lucro.</p>
+        </div>
+        <button id="btn-close-campaign-modal" type="button" class="rounded-xl bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-600 hover:bg-slate-200">
+          Cerrar
+        </button>
+      </div>
+
+      <form id="campaign-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="camp-category">Categoría</label>
+          <select id="camp-category" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+            <option value="Campaña de vacunación">Campaña de vacunación</option>
+            <option value="Campaña médica">Campaña médica</option>
+            <option value="Jornada de atención médica">Jornada de atención médica</option>
+            <option value="Campaña de donación de sangre">Campaña de donación de sangre</option>
+            <option value="Charlas y talleres de prevención">Charlas y talleres de prevención</option>
+            <option value="Aviso importante de hospital">Aviso importante de hospital</option>
+            <option value="Actividad de bienestar comunitario">Actividad de bienestar comunitario</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="camp-title">Título del anuncio</label>
+          <input id="camp-title" type="text" required placeholder="Ej. Jornada vecinal de vacunación preventiva" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="camp-desc">Descripción breve</label>
+          <textarea id="camp-desc" rows="2" required placeholder="Describe a quién está dirigido y qué deben llevar..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1" for="camp-date">Fecha</label>
+            <input id="camp-date" type="text" required placeholder="Ej. Sábado 19 de diciembre" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1" for="camp-place">Lugar</label>
+            <input id="camp-place" type="text" required placeholder="Ej. Parque principal del distrito" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="camp-org">Entidad organizadora</label>
+          <input id="camp-org" type="text" required placeholder="Ej. Red de Salud / Junta Vecinal" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button id="btn-cancel-campaign" type="button" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+            Cancelar
+          </button>
+          <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">
+            Publicar gratis
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notificación flotante (sin alert/confirm) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl"></div>
+
+  <!-- Pie de página -->
+  <footer class="mt-10 border-t border-sky-100 bg-white py-6">
+    <div class="mx-auto flex w-full max-w-7xl flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6 text-xs text-slate-600">
+      <p><strong>SALUDCERCA</strong> — "Tu salud más cerca de ti" • Proyecto Grupo 2 (UCV).</p>
+      <p>Los anuncios iniciales de campañas están identificados como demostración comunitaria sin fines de lucro.</p>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Coordenadas aproximadas del contorno del Perú para resaltar el territorio nacional en el mapa.
+     */
+    const PERU_OUTLINE_COORDS = [
+      [-0.04, -75.25], [-1.25, -75.10], [-2.55, -73.20], [-3.75, -70.10],
+      [-4.23, -69.95], [-6.85, -72.80], [-9.95, -70.50], [-11.00, -68.75],
+      [-12.50, -68.70], [-14.20, -68.90], [-16.20, -69.05], [-17.50, -69.50],
+      [-18.35, -70.38], [-17.15, -71.85], [-15.50, -75.15], [-13.50, -76.45],
+      [-12.05, -77.15], [-9.10, -78.60], [-8.11, -79.05], [-6.80, -79.95],
+      [-5.10, -81.20], [-4.65, -81.32], [-3.40, -80.30], [-4.45, -79.45],
+      [-4.95, -78.40], [-3.05, -77.65], [-1.60, -76.50]
+    ];
+
+    const PERU_CENTER = [-9.19, -75.0152];
+    const TRUJILLO_CENTER = [-8.1116, -79.0288];
+
+    /**
+     * Estado global de la aplicación SALUDCERCA.
+     */
+    const state = {
+      userLat: TRUJILLO_CENTER[0],
+      userLng: TRUJILLO_CENTER[1],
+      searchQuery: '',
+      activeFilter: 'Todos',
+      seniorMode: false,
+      motionPaused: false,
+      dniProfile: null,
+      reminders: [
+        {
+          id: 'rem-demo-1',
+          title: 'Control preventivo general (Demostración)',
+          facility: 'Hospital Belén de Trujillo',
+          date: '2026-12-15',
+          time: '09:00',
+          advance: '1 hora antes',
+          notified: false
+        }
+      ],
+      chatHistory: [
+        {
+          role: 'assistant',
+          text: '¡Hola! Soy el Asistente Virtual de SALUDCERCA. Puedo orientarte de forma general sobre cómo buscar sedes en Trujillo, registrar tu DNI, agendar recordatorios de citas o consultar campañas gratuitas. (Nota: es orientación informativa y no reemplaza una consulta médica).'
+        }
+      ],
+      map: null,
+      markersLayer: null
+    };
+
+    /**
+     * Establecimientos de salud de referencia en Trujillo (sin inventar teléfonos ni horarios no verificados).
+     */
+    const HEALTH_FACILITIES = [
+      {
+        id: 'belen',
+        name: 'Hospital Belén de Trujillo',
+        type: 'Hospital',
+        address: 'Jr. Bolívar 350, Trujillo',
+        city: 'Trujillo',
+        district: 'Trujillo',
+        lat: -8.1156,
+        lng: -79.0265,
+        phone: null,
+        hours: null,
+        mapUrl: 'https://www.google.com/maps/search/?api=1&query=Hospital+Belen+de+Trujillo'
+      },
+      {
+        id: 'regional',
+        name: 'Hospital Regional Docente de Trujillo',
+        type: 'Hospital',
+        address: 'Av. Mansiche 795, Trujillo',
+        city: 'Trujillo',
+        district: 'Trujillo',
+        lat: -8.1016,
+        lng: -79.0355,
+        phone: null,
+        hours: null,
+        mapUrl: 'https://www.google.com/maps/search/?api=1&query=Hospital+Regional+Docente+de+Trujillo'
+      },
+      {
+        id: 'sanna',
+        name: 'SANNA Clínica Sánchez Ferrer',
+        type: 'Clínica',
+        address: 'Calle Los Laureles 436, California, Víctor Larco Herrera',
+        city: 'Trujillo',
+        district: 'Víctor Larco Herrera',
+        lat: -8.1338,
+        lng: -79.0369,
+        phone: null,
+        hours: null,
+        mapUrl: 'https://www.google.com/maps/search/?api=1&query=SANNA+Clinica+Sanchez+Ferrer+Trujillo'
+      },
+      {
+        id: 'peru-americano',
+        name: 'Clínica Peruano Americana',
+        type: 'Clínica',
+        address: 'Av. Mansiche 810, Trujillo',
+        city: 'Trujillo',
+        district: 'Trujillo',
+        lat: -8.1019,
+        lng: -79.0366,
+        phone: null,
+        hours: null,
+        mapUrl: 'https://www.google.com/maps/search/?api=1&query=Clinica+Peruano+Americana+Trujillo'
+      },
+      {
+        id: 'cm-union',
+        name: 'Centro de Salud La Unión',
+        type: 'Centro Médico',
+        address: 'Av. Unión, Trujillo',
+        city: 'Trujillo',
+        district: 'Trujillo',
+        lat: -8.1208,
+        lng: -79.0132,
+        phone: null,
+        hours: null,
+        mapUrl: 'https://www.google.com/maps/search/?api=1&query=Centro+de+Salud+La+Union+Trujillo'
+      },
+      {
+        id: 'posta-esperanza',
+        name: 'Puesto de Salud Jerusalén',
+        type: 'Posta de Salud',
+        address: 'Sector Jerusalén, La Esperanza',
+        city: 'Trujillo',
+        district: 'La Esperanza',
+        lat: -8.0752,
+        lng: -79.0514,
+        phone: null,
+        hours: null,
+        mapUrl: 'https://www.google.com/maps/search/?api=1&query=Puesto+de+Salud+Jerusalen+La+Esperanza+Trujillo'
+      }
+    ];
+
+    /**
+     * Anuncios y campañas gratuitas de demostración (sin fines de lucro).
+     */
+    const COMMUNITY_CAMPAIGNS = [
+      {
+        category: 'Campaña de vacunación',
+        title: 'Demostración: Jornada de vacunación preventiva familiar',
+        description: 'Orientación e inmunización gratuita para niños, gestantes y adultos mayores. Llevar documento de identidad.',
+        date: 'Sábado (Demostración)',
+        place: 'Plaza de Armas de Trujillo',
+        organizer: 'Red de Salud Comunitaria (Demo)',
+        palette: ['#0284c7', '#10b981'],
+        symbol: 'shield'
+      },
+      {
+        category: 'Campaña de donación de sangre',
+        title: 'Demostración: Donar sangre salva vidas en nuestra comunidad',
+        description: 'Convocatoria voluntaria y solidaria sin fines de lucro para apoyar bancos de sangre locales.',
+        date: 'Domingo (Demostración)',
+        place: 'Parque Grande, Trujillo',
+        organizer: 'Voluntariado de Salud (Demo)',
+        palette: ['#0369a1', '#059669'],
+        symbol: 'heart'
+      },
+      {
+        category: 'Charlas y talleres de prevención',
+        title: 'Demostración: Taller de cuidado del adulto mayor',
+        description: 'Sesión abierta sobre alimentación saludable, control preventivo y uso accesible de SALUDCERCA.',
+        date: 'Miércoles (Demostración)',
+        place: 'Local Comunal Vecinal',
+        organizer: 'Grupo 2 — SALUDCERCA (Demo)',
+        palette: ['#0891b2', '#10b981'],
+        symbol: 'people'
+      }
+    ];
+
+    /**
+     * Calcula la distancia aproximada en kilómetros usando la fórmula de Haversine.
+     */
+    function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function formatDistance(km) {
+      if (km < 1) {
+        return `${Math.round(km * 1000)} m aprox.`;
+      }
+      return `${km.toFixed(1)} km aprox.`;
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3200);
+    }
+
+    /**
+     * Inicializa el mapa interactivo mostrando el Perú con la ubicación y dirección de Trujillo.
+     */
+    function initMap() {
+      try {
+        state.map = L.map('health-map').setView(PERU_CENTER, 5);
+
+        // Teselas compatibles con iframes (evita el bloqueo "Access blocked" de OSM)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 19
+        }).addTo(state.map);
+
+        // Mapa vectorial local del Perú (siempre visible incluso sin conexión a teselas)
+        L.polygon(PERU_OUTLINE_COORDS, {
+          color: '#0284c7',
+          weight: 3,
+          fillColor: '#bbf7d0',
+          fillOpacity: 0.72
+        })
+          .bindTooltip('Mapa del Perú — Cobertura SALUDCERCA en Trujillo', { sticky: true })
+          .addTo(state.map);
+
+        // Ciudades de referencia en el Perú
+        const peruCities = [
+          { name: 'Piura', coords: [-5.1945, -80.6328] },
+          { name: 'Lima (Capital)', coords: [-12.0464, -77.0428] },
+          { name: 'Cusco', coords: [-13.5319, -71.9675] },
+          { name: 'Arequipa', coords: [-16.409, -71.5375] }
+        ];
+        peruCities.forEach((city) => {
+          L.circleMarker(city.coords, {
+            radius: 4.5,
+            color: '#0369a1',
+            weight: 1.5,
+            fillColor: '#ffffff',
+            fillOpacity: 0.95
+          })
+            .bindTooltip(city.name, { direction: 'right', offset: [6, 0] })
+            .addTo(state.map);
+        });
+
+        // Marcador principal de la ciudad de Trujillo con dirección
+        const trujilloIcon = L.divIcon({
+          className: 'trujillo-pin',
+          html: `<div style="display:flex;align-items:center;gap:5px;transform:translate(-12px,-26px);">
+                   <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9999px;background:#0284c7;color:#fff;border:3px solid #fff;box-shadow:0 4px 10px rgba(2,132,199,0.45);font-size:11px;font-weight:800;">T</span>
+                   <span style="background:#0f172a;color:#fff;padding:3px 9px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(15,23,42,0.35);">Trujillo • Jr. Pizarro / Av. Mansiche</span>
+                 </div>`,
+          iconSize: [26, 26]
+        });
+
+        L.marker(TRUJILLO_CENTER, { icon: trujilloIcon })
+          .bindPopup(
+            `<div style="min-width:200px">
+              <strong>Trujillo, La Libertad — Perú</strong><br/>
+              <span style="font-size:12px;color:#0f172a;">Dirección ref.: Plaza de Armas / Jr. Pizarro y Av. Mansiche, Trujillo</span><br/>
+              <span style="font-size:11px;color:#059669;font-weight:700;">Ubicación principal SALUDCERCA</span>
+            </div>`
+          )
+          .addTo(state.map)
+          .openPopup();
+
+        state.markersLayer = L.layerGroup().addTo(state.map);
+      } catch (err) {
+        console.error('Error al inicializar el mapa:', err);
+      }
+    }
+
+    /**
+     * Filtra y ordena los establecimientos por cercanía.
+     */
+    function getFilteredFacilities() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return HEALTH_FACILITIES.map((item) => ({
+        ...item,
+        distanceKm: calculateDistanceKm(state.userLat, state.userLng, item.lat, item.lng)
+      }))
+        .filter((item) => {
+          const matchesType = state.activeFilter === 'Todos' || item.type === state.activeFilter;
+          const haystack = `${item.name} ${item.type} ${item.address} ${item.city} ${item.district}`.toLowerCase();
+          const matchesQuery = !q || haystack.includes(q);
+          return matchesType && matchesQuery;
+        })
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+    }
+
+    /**
+     * Renderiza las tarjetas de establecimientos y actualiza los marcadores del mapa.
+     */
+    function renderFacilities() {
+      const list = document.getElementById('facilities-list');
+      const feedback = document.getElementById('search-feedback');
+      const items = getFilteredFacilities();
+
+      feedback.textContent =
+        items.length === 1
+          ? 'Se encontró 1 establecimiento ordenado por cercanía.'
+          : `Se encontraron ${items.length} establecimientos ordenados por cercanía.`;
+
+      if (state.markersLayer) {
+        state.markersLayer.clearLayers();
+        // Marcador de referencia del usuario
+        L.circleMarker([state.userLat, state.userLng], {
+          radius: 9,
+          color: '#0f172a',
+          weight: 2,
+          fillColor: '#38bdf8',
+          fillOpacity: 1
+        })
+          .bindPopup('<strong>Tu ubicación de referencia</strong>')
+          .addTo(state.markersLayer);
+      }
+
+      if (!items.length) {
+        list.innerHTML = `
+          <div class="md:col-span-2 rounded-3xl border border-dashed border-sky-300 bg-white p-8 text-center">
+            <p class="text-base font-bold text-slate-800">No encontramos coincidencias con esa búsqueda.</p>
+            <p class="mt-1 text-sm text-slate-600">Prueba buscando "Trujillo", "La Esperanza" o seleccionando "Todos".</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = items
+        .map((place) => {
+          const badgeClass =
+            place.type === 'Hospital'
+              ? 'bg-sky-100 text-sky-800'
+              : place.type === 'Clínica'
+              ? 'bg-cyan-100 text-cyan-800'
+              : 'bg-emerald-100 text-emerald-800';
+
+          const phoneHtml = place.phone
+            ? `<a href="tel:${place.phone.replace(/[^0-9+]/g, '')}" class="font-semibold text-sky-700 hover:underline">${place.phone}</a>`
+            : `<span class="text-slate-500">No disponible en fuente verificada</span>`;
+
+          const hoursHtml = place.hours
+            ? `<span class="text-slate-700">${place.hours}</span>`
+            : `<span class="text-slate-500">Horario no verificado</span>`;
+
+          const routeUrl =
+            place.mapUrl ||
+            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name + ' ' + place.address)}`;
+
+          return `
+            <article class="card-surface flex flex-col justify-between rounded-3xl border border-sky-100 bg-white p-5 shadow-sm hover:shadow-md transition">
+              <div class="space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="rounded-full px-3 py-1 text-xs font-bold ${badgeClass}">
+                    ${place.type}
+                  </span>
+                  <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+                    ${formatDistance(place.distanceKm)}
+                  </span>
+                </div>
+
+                <div>
+                  <h3 class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">
+                    ${place.name}
+                  </h3>
+                  <p class="mt-1 text-xs font-medium text-emerald-700">${place.district} • ${place.city}</p>
+                </div>
+
+                <dl class="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                  <div>
+                    <dt class="font-bold text-slate-900 inline">Dirección: </dt>
+                    <dd class="inline">${place.address}</dd>
+                  </div>
+                  <div>
+                    <dt class="font-bold text-slate-900 inline">Teléfono: </dt>
+                    <dd class="inline">${phoneHtml}</dd>
+                  </div>
+                  <div>
+                    <dt class="font-bold text-slate-900 inline">Horario: </dt>
+                    <dd class="inline">${hoursHtml}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
+                <a
+                  href="${routeUrl}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex-1 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 px-4 py-2.5 text-center text-xs sm:text-sm font-bold text-white hover:from-sky-700 hover:to-emerald-700 transition"
+                >
+                  Cómo llegar
+                </a>
+                <button
+                  type="button"
+                  data-focus-id="${place.id}"
+                  class="rounded-2xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-bold text-sky-800 hover:bg-sky-100 transition"
+                >
+                  Ver mapa
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      // Agregar marcadores al mapa
+      if (state.markersLayer) {
+        items.forEach((place) => {
+          const markerColor = place.type === 'Hospital' || place.type === 'Clínica' ? '#0284c7' : '#059669';
+          L.circleMarker([place.lat, place.lng], {
+            radius: 8,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: markerColor,
+            fillOpacity: 0.95
+          })
+            .bindPopup(
+              `<div style="min-width:190px">
+                <strong>${place.name}</strong><br/>
+                <span style="color:#0369a1;font-size:12px">${place.type} • ${formatDistance(place.distanceKm)}</span><br/>
+                <span style="font-size:12px">${place.address}</span><br/>
+                <a href="${place.mapUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#059669;font-weight:700">Cómo llegar en Google Maps</a>
+              </div>`
+            )
+            .addTo(state.markersLayer);
+        });
+      }
+    }
+
+    /**
+     * Genera ilustraciones SVG animadas para las tarjetas de anuncios gratuitos.
+     */
+    function buildCampaignArtwork(campaign, idx) {
+      const [c1, c2] = campaign.palette;
+      const iconMap = {
+        shield: '<path d="M160 32 L202 50 V84 C202 114 184 136 160 146 C136 136 118 114 118 84 V50 Z" fill="#ffffff" fill-opacity="0.92"/><rect x="154" y="64" width="12" height="44" rx="3" fill="#0284c7"/><rect x="138" y="80" width="44" height="12" rx="3" fill="#10b981"/>',
+        heart: '<path d="M160 136 C122 110 108 88 108 68 C108 50 122 38 138 38 C149 38 156 45 160 53 C164 45 171 38 182 38 C198 38 212 50 212 68 C212 88 198 110 160 136 Z" fill="#ffffff" fill-opacity="0.92"/><polyline points="122,84 142,84 150,68 160,98 170,76 178,84 198,84" fill="none" stroke="#059669" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+        people: '<circle cx="160" cy="64" r="20" fill="#ffffff" fill-opacity="0.92"/><path d="M122 130 C122 104 139 90 160 90 C181 90 198 104 198 130" fill="#ffffff" fill-opacity="0.92"/><circle cx="114" cy="76" r="13" fill="#ffffff" fill-opacity="0.72"/><circle cx="206" cy="76" r="13" fill="#ffffff" fill-opacity="0.72"/>',
+        cross: '<rect x="114" y="42" width="92" height="92" rx="22" fill="#ffffff" fill-opacity="0.92"/><rect x="150" y="60" width="20" height="56" rx="5" fill="#0284c7"/><rect x="132" y="78" width="56" height="20" rx="5" fill="#10b981"/>'
+      };
+      const shape = iconMap[campaign.symbol] || iconMap.cross;
+      return `
+        <div class="relative h-40 w-full overflow-hidden rounded-2xl">
+          <svg viewBox="0 0 320 170" class="h-full w-full moving-artwork" role="img" aria-label="${campaign.category}">
+            <defs>
+              <linearGradient id="campGrad-${idx}" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${c1}" />
+                <stop offset="100%" stop-color="${c2}" />
+              </linearGradient>
+            </defs>
+            <rect width="320" height="170" fill="url(#campGrad-${idx})" />
+            <circle cx="52" cy="36" r="42" fill="#ffffff" fill-opacity="0.14" />
+            <circle cx="282" cy="142" r="54" fill="#ffffff" fill-opacity="0.14" />
+            ${shape}
+          </svg>
+          <span class="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-slate-800 shadow-sm">
+            ${campaign.category}
+          </span>
+        </div>
+      `;
+    }
+
+    /**
+     * Renderiza el carrusel continuo (duplicado para desplazamiento fluido sin cortes).
+     */
+    function renderCampaigns() {
+      const track = document.getElementById('campaign-marquee-track');
+      const doubled = [...COMMUNITY_CAMPAIGNS, ...COMMUNITY_CAMPAIGNS];
+      track.innerHTML = doubled
+        .map(
+          (camp, idx) => `
+          <article class="w-80 sm:w-96 shrink-0 rounded-3xl border border-emerald-200 bg-white p-4 shadow-sm flex flex-col justify-between space-y-3">
+            <div class="space-y-3">
+              ${buildCampaignArtwork(camp, idx)}
+              <h3 class="text-base font-extrabold text-slate-900 leading-snug">${camp.title}</h3>
+              <p class="text-xs sm:text-sm text-slate-600">${camp.description}</p>
+            </div>
+            <div class="rounded-2xl bg-emerald-50/70 p-3 text-xs text-slate-700 space-y-1">
+              <p><strong>Fecha:</strong> ${camp.date}</p>
+              <p><strong>Lugar:</strong> ${camp.place}</p>
+              <p><strong>Organiza:</strong> ${camp.organizer}</p>
+            </div>
+          </article>
+        `
+        )
+        .join('');
+    }
+
+    /**
+     * Actualiza el indicador del perfil registrado con DNI.
+     */
+    function renderDniProfile() {
+      const badge = document.getElementById('dni-badge-text');
+      const summary = document.getElementById('active-dni-summary');
+      if (!badge || !summary) return;
+      if (state.dniProfile) {
+        badge.textContent = `DNI ${state.dniProfile.dni}`;
+        summary.innerHTML = `Registrado: <strong>${state.dniProfile.name}</strong> (DNI: <strong>${state.dniProfile.dni}</strong>) — <button id="btn-inline-dni" type="button" class="font-bold text-sky-700 underline">Cambiar DNI</button>`;
+      } else {
+        badge.textContent = 'Registro DNI';
+        summary.innerHTML = `Sin DNI registrado aún — <button id="btn-inline-dni" type="button" class="font-bold text-sky-700 underline">Registrar DNI (8 dígitos)</button>`;
+      }
+      const inlineBtn = document.getElementById('btn-inline-dni');
+      const dniModal = document.getElementById('dni-modal');
+      if (inlineBtn && dniModal) {
+        inlineBtn.addEventListener('click', () => {
+          dniModal.classList.remove('hidden');
+          dniModal.classList.add('flex');
+        });
+      }
+    }
+
+    /**
+     * Renderiza la lista de recordatorios de citas programadas.
+     */
+    function renderReminders() {
+      const container = document.getElementById('reminders-list');
+      if (!container) return;
+      if (!state.reminders.length) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-sky-200 bg-sky-50/40 p-6 text-center text-sm text-slate-600">
+            Aún no tienes citas programadas. Usa el formulario para crear un recordatorio.
+          </div>
+        `;
+        return;
+      }
+      container.innerHTML = state.reminders
+        .map(
+          (rem) => `
+          <div class="rounded-2xl border border-sky-100 bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">${rem.date} • ${rem.time}</span>
+                <span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">Aviso: ${rem.advance}</span>
+              </div>
+              <h4 class="text-sm sm:text-base font-extrabold text-slate-900">${rem.title}</h4>
+              <p class="text-xs text-slate-600">${rem.facility}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-notify-rem="${rem.id}" class="rounded-xl bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100">
+                Notificar
+              </button>
+              <button type="button" data-delete-rem="${rem.id}" class="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200">
+                Quitar
+              </button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    /**
+     * Revisa citas próximas para disparar avisos en pantalla.
+     */
+    function checkUpcomingReminders(forceTest = false) {
+      const now = new Date();
+      state.reminders.forEach((rem) => {
+        const target = new Date(`${rem.date}T${rem.time || '09:00'}`);
+        const diffMinutes = (target.getTime() - now.getTime()) / 60000;
+        if (forceTest || (!rem.notified && diffMinutes <= 60 && diffMinutes >= -1440)) {
+          rem.notified = true;
+          showToast(`Recordatorio de cita: "${rem.title}" en ${rem.facility} (${rem.date} ${rem.time}).`);
+        }
+      });
+    }
+
+    /**
+     * Renderiza el historial de mensajes del asistente virtual con IA.
+     */
+    function renderAiChat() {
+      const box = document.getElementById('ai-chat-messages');
+      if (!box) return;
+      box.innerHTML = state.chatHistory
+        .map((msg) => {
+          const isUser = msg.role === 'user';
+          return `
+            <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+              <div class="max-w-[85%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm ${
+                isUser
+                  ? 'bg-sky-600 text-white font-medium'
+                  : 'bg-emerald-50 border border-emerald-200 text-slate-800'
+              }">
+                ${msg.text}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    /**
+     * Respuesta guiada de respaldo cuando no hay respuesta remota de IA.
+     */
+    function getGuidedFallbackReply(question) {
+      const q = question.toLowerCase();
+      if (q.includes('dni') || q.includes('cita') || q.includes('recordatorio')) {
+        return 'Puedes pulsar "Registro DNI" arriba para guardar tu DNI de 8 dígitos y usar "Agendar y notificar citas médicas" para programar fecha, hora y anticipación de aviso.';
+      }
+      if (q.includes('campaña') || q.includes('gratis') || q.includes('anuncio')) {
+        return 'En "Anuncios y Campañas de Salud" encontrarás campañas de vacunación, donación de sangre, charlas preventivas y avisos sin fines de lucro, y puedes publicar nuevos avisos comunitarios.';
+      }
+      if (q.includes('adulto mayor')) {
+        return 'Activa el botón "Modo Adulto Mayor" en la barra superior para ampliar el tamaño de letra y mejorar la lectura en celulares, tablets o computadoras.';
+      }
+      return 'Puedes usar el buscador, los filtros (Hospitales, Clínicas, Centros Médicos o Postas de Salud) y el mapa del Perú con ubicación en Trujillo para consultar direcciones y abrir rutas en Google Maps.';
+    }
+
+    /**
+     * Envía una pregunta al Asistente Virtual con IA (Gemini) con reintentos y respaldo guiado.
+     */
+    async function askAiAssistant(promptText) {
+      const clean = promptText.trim();
+      if (!clean) return;
+      state.chatHistory.push({ role: 'user', text: clean });
+      state.chatHistory.push({ role: 'assistant', text: 'Consultando orientación general...' });
+      renderAiChat();
+
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{ parts: [{ text: clean }] }],
+        systemInstruction: {
+          parts: [
+            {
+              text: 'Eres el Asistente Virtual de SALUDCERCA ("Tu salud más cerca de ti") en Trujillo, Perú. Responde en español de forma clara, amable y breve. Orienta sobre cómo usar el buscador de establecimientos, filtros, mapa, registro con DNI, recordatorios de citas y campañas gratuitas. Aclara siempre que es orientación general y no reemplaza una consulta médica.'
+            }
+          ]
+        }
+      };
+
+      const delays = [1000, 2000, 4000];
+      for (let i = 0; i <= delays.length; i++) {
+        try {
+          const resp = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (reply) {
+              state.chatHistory[state.chatHistory.length - 1] = { role: 'assistant', text: reply };
+              renderAiChat();
+              return;
+            }
+          }
+        } catch (_) {
+          // Reintenta con backoff sin registrar error en consola
+        }
+        if (i < delays.length) {
+          await new Promise((r) => setTimeout(r, delays[i]));
+        }
+      }
+
+      state.chatHistory[state.chatHistory.length - 1] = {
+        role: 'assistant',
+        text: getGuidedFallbackReply(clean)
+      };
+      renderAiChat();
+    }
+
+    /**
+     * Solicita la ubicación real del navegador y recalcula distancias.
+     */
+    function requestUserLocation() {
+      const status = document.getElementById('location-status');
+      if (!navigator.geolocation) {
+        showToast('Tu navegador no admite geolocalización. Se mantiene Trujillo como referencia.');
+        return;
+      }
+      status.textContent = 'Obteniendo tu ubicación actual...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.userLat = pos.coords.latitude;
+          state.userLng = pos.coords.longitude;
+          status.textContent = 'Ubicación compartida correctamente. Distancias actualizadas.';
+          if (state.map) {
+            state.map.setView([state.userLat, state.userLng], 14);
+          }
+          renderFacilities();
+          showToast('Mostrando los establecimientos más cercanos a tu ubicación.');
+        },
+        () => {
+          status.textContent = 'No se otorgó permiso de ubicación. Se mantiene el Centro de Trujillo como referencia.';
+          showToast('Puedes activar el permiso de ubicación en tu navegador cuando desees.');
+        },
+        { timeout: 8000 }
+      );
+    }
+
+    /**
+     * Eventos de interfaz.
+     */
+    function bindEvents() {
+      const welcome = document.getElementById('welcome-screen');
+      const enterAppBtn = document.getElementById('btn-enter-app');
+      const enterGeoBtn = document.getElementById('btn-enter-geo');
+      const showSplashBtn = document.getElementById('btn-show-splash');
+      if (welcome && enterAppBtn) {
+        enterAppBtn.addEventListener('click', () => {
+          welcome.classList.add('hidden-splash');
+        });
+      }
+      if (welcome && enterGeoBtn) {
+        enterGeoBtn.addEventListener('click', () => {
+          welcome.classList.add('hidden-splash');
+          requestUserLocation();
+        });
+      }
+      if (showSplashBtn) {
+        showSplashBtn.addEventListener('click', () => {
+          if (welcome) {
+            welcome.classList.remove('hidden-splash');
+          } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast('Bienvenido a SALUDCERCA: Tu salud más cerca de ti.');
+          }
+        });
+      }
+
+      const locateBtn = document.getElementById('btn-locate');
+      if (locateBtn) {
+        locateBtn.addEventListener('click', requestUserLocation);
+      }
+
+      // Buscador y filtros por tipo de establecimiento
+      const searchInput = document.getElementById('search-input');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderFacilities();
+      });
+
+      document.getElementById('btn-clear-search').addEventListener('click', () => {
+        state.searchQuery = '';
+        state.activeFilter = 'Todos';
+        searchInput.value = '';
+        updateFilterButtons();
+        renderFacilities();
+      });
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.dataset.filter;
+          updateFilterButtons();
+          renderFacilities();
+          if (state.map && state.activeFilter !== 'Todos') {
+            state.map.setView(TRUJILLO_CENTER, 13);
+          }
+          showToast(
+            state.activeFilter === 'Todos'
+              ? 'Mostrando todos los establecimientos.'
+              : `Filtrando por: ${btn.textContent.trim()}.`
+          );
+        });
+      });
+
+      // Enfocar establecimiento en el mapa al pulsar "Ver mapa"
+      document.getElementById('facilities-list').addEventListener('click', (e) => {
+        const focusBtn = e.target.closest('[data-focus-id]');
+        if (!focusBtn || !state.map) return;
+        const found = HEALTH_FACILITIES.find((item) => item.id === focusBtn.dataset.focusId);
+        if (found) {
+          state.map.setView([found.lat, found.lng], 16);
+          showToast(`Ubicando ${found.name} en el mapa.`);
+        }
+      });
+
+      const viewPeruBtn = document.getElementById('btn-view-peru');
+      const viewTrujilloBtn = document.getElementById('btn-view-trujillo');
+      if (viewPeruBtn) {
+        viewPeruBtn.addEventListener('click', () => {
+          if (state.map) state.map.setView(PERU_CENTER, 5);
+        });
+      }
+      if (viewTrujilloBtn) {
+        viewTrujilloBtn.addEventListener('click', () => {
+          if (state.map) state.map.setView(TRUJILLO_CENTER, 13);
+        });
+      }
+
+      // Modo Adulto Mayor
+      const seniorBtn = document.getElementById('btn-senior-mode');
+      seniorBtn.addEventListener('click', () => {
+        state.seniorMode = !state.seniorMode;
+        document.body.classList.toggle('senior-mode', state.seniorMode);
+        seniorBtn.setAttribute('aria-pressed', String(state.seniorMode));
+        seniorBtn.textContent = `Modo Adulto Mayor: ${state.seniorMode ? 'ON' : 'OFF'}`;
+        showToast(state.seniorMode ? 'Modo Adulto Mayor activado (texto más grande).' : 'Modo estándar restaurado.');
+      });
+
+      // Pausar / reanudar movimiento de campañas
+      const motionBtn = document.getElementById('btn-toggle-motion');
+      const track = document.getElementById('campaign-marquee-track');
+      motionBtn.addEventListener('click', () => {
+        state.motionPaused = !state.motionPaused;
+        track.classList.toggle('paused', state.motionPaused);
+        motionBtn.textContent = state.motionPaused ? 'Reanudar movimiento' : 'Pausar movimiento';
+      });
+
+      // Modal para publicar campaña comunitaria gratuita
+      const modal = document.getElementById('campaign-modal');
+      const closeModal = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+      document.getElementById('btn-open-campaign-modal').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('btn-close-campaign-modal').addEventListener('click', closeModal);
+      document.getElementById('btn-cancel-campaign').addEventListener('click', closeModal);
+
+      document.getElementById('campaign-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        COMMUNITY_CAMPAIGNS.unshift({
+          category: document.getElementById('camp-category').value,
+          title: document.getElementById('camp-title').value.trim(),
+          description: document.getElementById('camp-desc').value.trim(),
+          date: document.getElementById('camp-date').value.trim(),
+          place: document.getElementById('camp-place').value.trim(),
+          organizer: document.getElementById('camp-org').value.trim(),
+          palette: ['#0284c7', '#10b981'],
+          symbol: 'heart'
+        });
+        renderCampaigns();
+        e.target.reset();
+        closeModal();
+        showToast('Tu anuncio comunitario gratuito fue añadido al carrusel.');
+      });
+
+      // Modal y formulario de Registro con DNI
+      const dniModal = document.getElementById('dni-modal');
+      const openDniModal = () => {
+        if (state.dniProfile) {
+          document.getElementById('dni-number').value = state.dniProfile.dni;
+          document.getElementById('dni-name').value = state.dniProfile.name;
+        }
+        dniModal.classList.remove('hidden');
+        dniModal.classList.add('flex');
+      };
+      const closeDniModal = () => {
+        dniModal.classList.add('hidden');
+        dniModal.classList.remove('flex');
+      };
+      document.getElementById('btn-open-dni').addEventListener('click', openDniModal);
+      document.getElementById('menu-btn-dni').addEventListener('click', openDniModal);
+      document.getElementById('btn-close-dni-modal').addEventListener('click', closeDniModal);
+      document.getElementById('btn-clear-dni').addEventListener('click', () => {
+        state.dniProfile = null;
+        document.getElementById('dni-form').reset();
+        renderDniProfile();
+        closeDniModal();
+        showToast('Registro con DNI eliminado.');
+      });
+      document.getElementById('dni-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dniVal = document.getElementById('dni-number').value.trim();
+        const nameVal = document.getElementById('dni-name').value.trim();
+        if (!/^\d{8}$/.test(dniVal)) {
+          showToast('Ingresa un DNI válido de 8 dígitos.');
+          return;
+        }
+        state.dniProfile = { dni: dniVal, name: nameVal };
+        renderDniProfile();
+        closeDniModal();
+        showToast(`DNI ${dniVal} registrado para ${nameVal}.`);
+      });
+
+      // Recordatorio inteligente de citas
+      document.getElementById('reminder-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.reminders.unshift({
+          id: `rem-${Date.now()}`,
+          title: document.getElementById('rem-title').value.trim(),
+          facility: document.getElementById('rem-facility').value,
+          date: document.getElementById('rem-date').value,
+          time: document.getElementById('rem-time').value,
+          advance: document.getElementById('rem-advance').value,
+          notified: false
+        });
+        renderReminders();
+        e.target.reset();
+        showToast('Recordatorio de cita guardado.');
+      });
+
+      document.getElementById('btn-check-reminders').addEventListener('click', () => {
+        checkUpcomingReminders(true);
+      });
+
+      document.getElementById('reminders-list').addEventListener('click', (e) => {
+        const notifyBtn = e.target.closest('[data-notify-rem]');
+        if (notifyBtn) {
+          const item = state.reminders.find((r) => r.id === notifyBtn.dataset.notifyRem);
+          if (item) {
+            showToast(`Aviso de cita: ${item.title} — ${item.facility} (${item.date} ${item.time}).`);
+          }
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-rem]');
+        if (delBtn) {
+          state.reminders = state.reminders.filter((r) => r.id !== delBtn.dataset.deleteRem);
+          renderReminders();
+          showToast('Recordatorio eliminado.');
+        }
+      });
+
+      // Asistente Virtual con IA y chat guiado
+      document.querySelectorAll('.guided-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          askAiAssistant(btn.dataset.prompt);
+        });
+      });
+
+      document.getElementById('ai-chat-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('ai-chat-input');
+        const val = input.value;
+        input.value = '';
+        askAiAssistant(val);
+      });
+    }
+
+    function updateFilterButtons() {
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const isActive = btn.dataset.filter === state.activeFilter;
+        if (isActive) {
+          btn.className = 'filter-btn rounded-2xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition';
+        } else {
+          btn.className =
+            'filter-btn rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 transition';
+        }
+      });
+    }
+
+    window.addEventListener('load', () => {
+      initMap();
+      renderDniProfile();
+      renderFacilities();
+      renderReminders();
+      renderAiChat();
+      renderCampaigns();
+      bindEvents();
+      checkUpcomingReminders(false);
+    });
+  </script>
+</body>
+</html>
